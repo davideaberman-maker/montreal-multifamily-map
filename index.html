@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Montreal Multifamily Properties</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
 const COLORS = { Existing:'#666', 'Lease Up':'#2e7d32', Construction:'#f57c00', Proposed:'#7b1fa2' };
 let map, markers = {}, filtered = PROPERTIES.slice(), activeFilters = {};
 let sortCol = 'units', sortAsc = false;
@@ -14,41 +15,23 @@ function init() {
   document.getElementById('total-count').textContent = PROPERTIES.length + ' properties';
   map = L.map('map', { preferCanvas: true }).setView([45.52, -73.57], 11);
 
-  // Multiple tile providers with automatic fallback
-  const tileProviders = [
-    { url: 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', attr: '&copy; OSM &copy; CARTO', subdomains: 'abcd' },
-    { url: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', attr: '&copy; OpenStreetMap', subdomains: 'abc' },
-    { url: 'https://{s}.tile.openstreetmap.fr/osmfr/{z}/{x}/{y}.png', attr: '&copy; OSM France', subdomains: 'abc' }
-  ];
+  // Reliable tile layer for hosted sites
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '&copy; OpenStreetMap contributors',
+    maxZoom: 19,
+    crossOrigin: true
+  }).addTo(map);
 
-  let currentTile = 0;
-  function addTiles(idx) {
-    if (idx >= tileProviders.length) {
-      showMapError('All map tile servers failed. Check your internet connection or try a different network.');
-      return;
-    }
-    const p = tileProviders[idx];
-    const layer = L.tileLayer(p.url, { attribution: p.attr, subdomains: p.subdomains, maxZoom: 19, errorTileUrl: '' });
-    layer.on('tileerror', function() {
-      if (currentTile === idx) {
-        map.removeLayer(layer);
-        currentTile++;
-        addTiles(currentTile);
-      }
-    });
-    layer.addTo(map);
-  }
-  addTiles(0);
-
-  function showMapError(msg) {
+  // Simple error notice if tiles fail
+  map.on('tileerror', function() {
     if (!document.getElementById('map-error')) {
       const err = document.createElement('div');
       err.id = 'map-error';
-      err.style.cssText = 'position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:#fff;padding:16px;border:1px solid #000;z-index:1000;font-size:13px;text-align:center;max-width:300px;';
-      err.innerHTML = msg + '<br><br><small>Property dots still work — use the List tab or search.</small>';
+      err.style.cssText = 'position:absolute;bottom:10px;left:10px;background:#fff;padding:8px 12px;border:1px solid #000;z-index:1000;font-size:12px;';
+      err.textContent = 'Map tiles unavailable — property points still work.';
       document.getElementById('map').appendChild(err);
     }
-  }
+  });
   PROPERTIES.forEach(p => {
     if (!p.lat || !p.lng) return;
     const m = L.circleMarker([p.lat, p.lng], {
